@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ambient</title>
+</head>
+<body style="background-color: #1a1a1a; color: white; font-family: sans-serif; text-align: center;
+margin: 0; padding: 20px; user-select: none;">
+<!-- Kontrollpanel -->
+<div id="kontrollPanel" style="margin-bottom: 20px;">
+<label style="background-color: #4CAF50; color: white; padding: 10px 20px; border-radius:
+5px; cursor: pointer; font-weight: bold; margin-right: 10px;">
+upload
+<input type="file" id="mappeValg" webkitdirectory directory multiple style="display:
+none;">
+</label>
+<button id="fullskjermBtn" style="background-color: #008CBA; color: white; padding: 10px
+20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; display:
+none;">FULLSCREEN</button>
+<div id="status" style="margin-top: 10px; color: #ccc;">Your image folder here
+</div>
+<!-- Container for bilde og klokke -->
+<div id="fremviserOmraade" style="position: relative; display: inline-block; background-color:
+#000; max-width: 100%; max-height: 100%; touch-action: none;">
+<img id="bildeViser" src="" alt="" style="max-width: 90vw; max-height: 75vh; display:
+none; border: 3px solid #333; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+<!-- Klokke med Courier New -->
+<div id="klokke" style="position: absolute; bottom: 5%; right: 5%; font-family: 'Courier
+New', Courier, monospace; font-size: clamp(28px, 6vw, 80px); font-weight: bold; color: #f5ebe3;
+background: rgba(0, 0, 0, 0.6); padding: 1% 2%; border-radius: 8px; display: none; pointer-
+events: none; letter-spacing: 2px; z-index: 10;">
+00:00:00
+</div>
+</div><!-- Navigasjonsknapper -->
+<div id="navigasjonPanel" style="margin-top: 20px;">
+<button id="forrigeBtn" style="padding: 10px 20px; font-size: 16px; margin: 5px; display:
+none;">back</button>
+<button id="nesteBtn" style="padding: 10px 20px; font-size: 16px; margin: 5px; display:
+none;">next</button>
+</div>
+<script>
+let bildeFiler = [];
+let gjeldendeIndeks = 0;
+let bildeTimer = null; // Holder styr på 7-sekunders telleren
+// Touch-variabler
+let touchStartX = 0;
+let touchEndX = 0;
+let sisteTrykkTid = 0;
+const mappeValg = document.getElementById('mappeValg');
+const bildeViser = document.getElementById('bildeViser');
+const klokke = document.getElementById('klokke');
+const status = document.getElementById('status');
+const forrigeBtn = document.getElementById('forrigeBtn');
+const nesteBtn = document.getElementById('nesteBtn');
+const fullskjermBtn = document.getElementById('fullskjermBtn');
+const fremviserOmraade = document.getElementById('fremviserOmraade');
+mappeValg.addEventListener('change', (e) => {
+const filer = Array.from(e.target.files);
+bildeFiler = filer.filter(fil => fil.type.startsWith('image/'));
+if (bildeFiler.length > 0) {
+gjeldendeIndeks = 0;
+visBilde(gjeldendeIndeks);
+status.textContent = `${bildeFiler.length}pic@7cloudservernow.`;
+bildeViser.style.display = 'block';
+klokke.style.display = 'block';
+forrigeBtn.style.display = 'inline-block';nesteBtn.style.display = 'inline-block';
+fullskjermBtn.style.display = 'inline-block';
+// Start den automatiske avspillingen
+startAutoplay();
+} else {
+status.textContent = "ERROR! image not founded.";
+}
+});
+function visBilde(indeks) {
+if (bildeFiler.length === 0) return;
+const filUrl = URL.createObjectURL(bildeFiler[indeks]);
+bildeViser.src = filUrl;
+}
+// Funksjon for automatisk bytte
+function startAutoplay() {
+// Slett gammel timer hvis den finnes, så de ikke kræsjer
+if (bildeTimer) clearInterval(bildeTimer);
+bildeTimer = setInterval(() => {
+nesteBilde();
+}, 7000); // 7000 millisekunder = 7 sekunder
+}
+function nesteBilde() {
+if (bildeFiler.length === 0) return;
+gjeldendeIndeks = (gjeldendeIndeks + 1) % bildeFiler.length;
+visBilde(gjeldendeIndeks);
+}
+function forrigeBilde() {
+if (bildeFiler.length === 0) return;
+gjeldendeIndeks = (gjeldendeIndeks - 1 + bildeFiler.length) % bildeFiler.length;
+visBilde(gjeldendeIndeks);
+}// Bruker klikker på "Neste" manuelt
+nesteBtn.addEventListener('click', () => {
+nesteBilde();
+startAutoplay(); // Nullstiller 7-sekunders telleren
+});
+// Bruker klikker på "Forrige" manuelt
+forrigeBtn.addEventListener('click', () => {
+forrigeBilde();
+startAutoplay(); // Nullstiller 7-sekunders telleren
+});
+// Tastatur-navigasjon
+document.addEventListener('keydown', (e) => {
+if (bildeFiler.length === 0) return;
+if (e.key === 'ArrowRight') { nesteBilde(); startAutoplay(); }
+if (e.key === 'ArrowLeft') { forrigeBilde(); startAutoplay(); }
+});
+// Fullskjerm-funksjon (knapp og dobbelttrykk)
+function toggleFullskjerm() {
+if (!document.fullscreenElement) {
+if (fremviserOmraade.requestFullscreen) fremviserOmraade.requestFullscreen();
+else if (fremviserOmraade.webkitRequestFullscreen)
+fremviserOmraade.webkitRequestFullscreen();
+} else {
+if (document.exitFullscreen) document.exitFullscreen();
+else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+}
+}
+fullskjermBtn.addEventListener('click', toggleFullskjerm);
+// Touch-håndtering for sveiping og dobbelttrykk
+fremviserOmraade.addEventListener('touchstart', (e) => {
+touchStartX = e.changedTouches.screenX;
+let naaTid = new Date().getTime();
+let tidMellomTrykk = naaTid - sisteTrykkTid;
+if (tidMellomTrykk < 300 && tidMellomTrykk > 0) {toggleFullskjerm();
+}
+sisteTrykkTid = naaTid;
+}, false);
+fremviserOmraade.addEventListener('touchend', (e) => {
+touchEndX = e.changedTouches.screenX;
+haandterSveip();
+}, false);
+function haandterSveip() {
+let sveipDistanse = touchEndX - touchStartX;
+if (Math.abs(sveipDistanse) > 50) {
+if (sveipDistanse < 0) {
+nesteBilde();
+} else {
+forrigeBilde();
+}
+startAutoplay(); // Nullstiller 7-sekunders telleren etter sveip
+}
+}
+// Fullskjerm-skjermtilpasning
+document.addEventListener('fullscreenchange', () => {
+if (document.fullscreenElement) {
+bildeViser.style.maxWidth = '100vw';
+bildeViser.style.maxHeight = '100vh';
+bildeViser.style.border = 'none';
+} else {
+bildeViser.style.maxWidth = '90vw';
+bildeViser.style.maxHeight = '75vh';
+bildeViser.style.border = '3px solid #333';
+}
+});
+// Live klokke-oppdatering
+setInterval(() => {
+const d = new Date();const timer = String(d.getHours()).padStart(2, '0');
+const minutter = String(d.getMinutes()).padStart(2, '0');
+const sekunder = String(d.getSeconds()).padStart(2, '0');
+klokke.innerText = `${timer}:${minutter}:${sekunder}`;
+}, 1000);
+</script>
+</body>
+</html>
